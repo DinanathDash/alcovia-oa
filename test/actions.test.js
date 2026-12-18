@@ -52,6 +52,8 @@ test('a refused move changes nothing and logs nothing', async () => {
     ['S001', '2026-12-26T16:30:00+05:30', 'mentor busy with another student'],
     ['S001', '2026-12-22T18:00:00+05:30', 'no change'],
     ['S001', '2027-02-30T18:00:00+05:30', 'impossible date'],
+    ['S001', '2027-02-19T10:00:01+05:30', 'more than 60 days ahead'],
+    ['S001', '2030-06-01T03:00:00+05:30', 'years ahead'],
     ['S001', 'next Thursday', 'not a date'],
   ];
   for (const [sessionId, when, why] of refusals) {
@@ -88,6 +90,10 @@ test('the fourth move in a month is refused, even across sessions', async () => 
 
 test('exactly 12 hours ahead is enough', async () => {
   assert.ok((await move('teen', 'ST001', 'S001', '2026-12-21T22:00:00+05:30')).ok);
+});
+
+test('exactly 60 days ahead is still allowed', async () => {
+  assert.ok((await move('teen', 'ST001', 'S001', '2027-02-19T10:00:00+05:30')).ok);
 });
 
 test('a restart keeps changes; reset undoes them', async () => {

@@ -21,7 +21,7 @@ const rescheduleSession = {
   description:
     'Move one scheduled session to a new date and time. This changes a real booking, so only call it after the user has ' +
     'clearly confirmed which session and what new time. Get session_id from list_sessions. ' +
-    'Rules: 12 hours notice before the current start, new time at least 12 hours ahead, at most 3 moves per student per month, ' +
+    'Rules: 12 hours notice before the current start, new time between 12 hours and 60 days ahead, at most 3 moves per student per month, ' +
     'no sessions from 30 December to 3 January, and the student and mentor must both be free. ' +
     'invalid_request means the move is not allowed: tell the user the reason in the message, and do not retry with a time you made up. ' +
     'needs_clarification means ask the user for the missing detail. On success, repeat the returned start time to the user.',

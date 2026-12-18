@@ -10,6 +10,10 @@ const BREAK = { from: '2026-12-30', to: '2027-01-03' };
 const NOTICE_HOURS = 12;
 const MOVES_PER_MONTH = 3;
 
+// Not in any FAQ. Without a limit a session could be moved years away, which
+// loses the booking while looking like a success.
+const MAX_DAYS_AHEAD = 60;
+
 const HOUR_MS = 60 * 60 * 1000;
 
 export function inWinterBreak(ms) {
@@ -32,6 +36,9 @@ export function assertCanReschedule({ data, actions, session, newStartMs }) {
   }
   if (newStartMs < earliest) {
     throw invalid(`The new time must be at least ${NOTICE_HOURS} hours from now (${toIst(data.now)}).`);
+  }
+  if (newStartMs > data.now + MAX_DAYS_AHEAD * 24 * HOUR_MS) {
+    throw invalid(`The new time must be within ${MAX_DAYS_AHEAD} days from now. For a later date, ask the coach.`);
   }
   if (newStartMs === session.startMs) {
     throw invalid('The session is already at that time.');
