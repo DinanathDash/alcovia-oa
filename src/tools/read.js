@@ -1,8 +1,9 @@
 // The tools that only read. Each returns a new object with an explicit list of
 // fields, so private columns (phones, internal notes) can never leak by default.
-import { studentFor } from '../access.js';
+import { canSeeFaq, studentFor } from '../access.js';
 import { invalid, notFound } from '../errors.js';
 import { inWinterBreak } from '../policy.js';
+import { searchFaqs } from '../search.js';
 import { toIst } from '../time.js';
 
 const studentId = { type: 'string', description: 'Student id such as "ST012", from list_students. Never guess it.' };
@@ -153,4 +154,28 @@ const getProgress = {
   },
 };
 
-export const readTools = [listStudents, getRoadmap, listSessions, getProgress];
+const searchFaqsTool = {
+  name: 'search_faqs',
+  description:
+    'Search programme FAQs for general policy questions: rescheduling rules, refunds, payments, workshops, breaks, the app, support. ' +
+    "Not for anything about a particular student's own sessions, roadmap or progress; use the other tools for that. " +
+    'Only current entries are returned, best first. Read the answer and check it really addresses the question. ' +
+    'An empty list means there is no FAQ on this: say you do not know and offer escalate_to_coach. Do not answer from general knowledge.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      query: { type: 'string', minLength: 1, maxLength: 500, description: "The question, in the user's own words." },
+    },
+    required: ['query'],
+    additionalProperties: false,
+  },
+  run({ query }, { data, caller }) {
+    // Filtered before searching, so hidden entries cannot affect the ranking.
+    const visible = data.faqs.filter((faq) => canSeeFaq(caller, faq));
+    const results = searchFaqs(visible, query)
+      .map(({ faq_id, question, answer, updated_at }) => ({ faq_id, question, answer, updated_at }));
+    return { results };
+  },
+};
+
+export const readTools = [listStudents, getRoadmap, listSessions, getProgress, searchFaqsTool];
