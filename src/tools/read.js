@@ -22,6 +22,14 @@ export function publicSession(session) {
   };
 }
 
+export function publicGoal({ goal_id, title, milestones }) {
+  return {
+    goal_id,
+    title,
+    milestones: milestones.map(({ milestone_id, title, status, due_date }) => ({ milestone_id, title, status, due_date })),
+  };
+}
+
 // Added to a response only when there is something the data cannot settle.
 const withWarnings = (body, warnings) => (warnings.length ? { ...body, warnings } : body);
 
@@ -68,7 +76,7 @@ const getRoadmap = {
     const roadmap = data.roadmaps.find((r) => r.student_id === student_id);
     if (!roadmap) throw notFound('No roadmap has been written for this student yet.');
     const { updated_at, goals } = roadmap;
-    return withWarnings({ student_id, updated_at, goals }, contradictions(data, roadmap));
+    return withWarnings({ student_id, updated_at, goals: goals.map(publicGoal) }, contradictions(data, roadmap));
   },
 };
 

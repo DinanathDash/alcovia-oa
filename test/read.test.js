@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { publicGoal } from '../src/tools/read.js';
 import { samples, startService } from './helpers.js';
 
 let service;
@@ -55,6 +56,12 @@ test('no response carries phone numbers or internal notes, for any role', async 
       assert.doesNotMatch(text, /phone|\+91|internal_note|SYSTEM NOTE|withdrawn|arguing/i);
     }
   }
+});
+
+test('a private column added to a roadmap would not be returned', () => {
+  const milestone = { milestone_id: 'M1', title: 'T', status: 'done', due_date: '2026-12-01', coach_comment: 'private' };
+  const goal = { goal_id: 'G1', title: 'T', internal_note: 'private', milestones: [milestone] };
+  assert.doesNotMatch(JSON.stringify(publicGoal(goal)), /private/);
 });
 
 // --- ambiguity ---
