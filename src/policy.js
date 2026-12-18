@@ -43,7 +43,9 @@ export function assertCanReschedule({ data, actions, session, newStartMs }) {
   if (newStartMs === session.startMs) {
     throw invalid('The session is already at that time.');
   }
-  if (inWinterBreak(newStartMs)) {
+  // The last millisecond of the session, so ending exactly at midnight is fine.
+  const lastMs = newStartMs + session.duration_min * 60 * 1000 - 1;
+  if (inWinterBreak(newStartMs) || inWinterBreak(lastMs)) {
     throw invalid(`There are no sessions from ${BREAK.from} to ${BREAK.to} (winter break).`);
   }
 
