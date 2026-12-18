@@ -28,20 +28,24 @@ Code: [access](src/access.js) (who may see what), [policy](src/policy.js) (resch
 | ST015 has no roadmap | `not_found`, not an empty plan |
 | Two students called Aarav, one coach | Both returned; the model is told to ask |
 
-## Assumptions and choices
+## Design notes
 
-**Access.** A teen acts for themselves, a parent for their linked children, a coach for their assigned students. `caller_id` and `role` are trusted as given. An id that exists but is not yours is `forbidden`; an id that does not exist is `not_found`.
+**Structure.** Access, reschedule rules and data cleaning each live in one file. The schema that `GET /tools` publishes is the one used to validate arguments. No framework or database: nine small JSON files do not need one.
 
-**Rescheduling** (teens, parents and coaches alike):
-- 12 hours' notice and 3 moves per student per month, from the newer policy. A move counts in the month it is made.
-- The new time must also be 12 hours ahead. The policy does not say this; I chose the cautious reading.
-- No moves into the winter break, or onto another session of the same student or mentor.
-- Only future `scheduled` sessions. A time without an offset is IST. A date without a time is `needs_clarification`.
-- A move the rules do not allow is `invalid_request` with the reason. `forbidden` is kept for access.
+**Access.** A teen acts for themselves, a parent for their linked children, a coach for their assigned students. `caller_id` and `role` are trusted as given. Someone else's id is `forbidden`; an id that does not exist is `not_found`.
 
-**Errors.** Tool refusals are HTTP 200 with `ok: false`. A parent with two children who omits `student_id` gets `needs_clarification`.
+| Question | Choice | Why |
+|---|---|---|
+| Error for a move the rules do not allow | `invalid_request`, with the reason | `forbidden` then always means access |
+| HTTP status of a refusal | 200 with `ok: false` | It is a normal answer to a tool call, and the body carries the outcome |
+| New time under 12 hours away | Refused | The policy only covers notice before the current time; this is the cautious reading |
+| Can teens reschedule? | Yes, their own sessions | The brief has the assistant taking actions for teens too |
+| Time given without an offset | Read as IST | It is the programme's timezone (`meta.json`) |
+| Date given without a time | `needs_clarification` | Picking a time would be a guess |
+| Parent of two omits `student_id` | `needs_clarification` | Same reason |
+| Data contradicts itself | A `warnings` field beside the data | Neither hiding it nor picking a side is safe |
 
-**Extra response field.** `warnings` appears next to the data only when the data contradicts itself.
+**Rescheduling.** 12 hours' notice and 3 moves per student per month (the newer policy), counted in the month the move is made. It applies to coaches too. No moves into the winter break or onto another session of the same student or mentor, and only future `scheduled` sessions can move.
 
 **State.** Actions are appended to `actions_log.jsonl`, replayed on restart and deleted by `/reset`.
 
