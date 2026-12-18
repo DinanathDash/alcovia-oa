@@ -51,6 +51,13 @@ test('a question with no answer gets nothing, not the closest entry', async () =
   for (const query of queries) assert.deepEqual(await search(query), [], query);
 });
 
+test('a generic word alone is not enough to answer with', async () => {
+  const queries = ['when is my session', 'who is my mentor', 'how much is the programme', 'my coach', 'session'];
+  for (const query of queries) assert.deepEqual(await search(query), [], query);
+  assert.equal((await search('what is the programme?'))[0], 'F001');
+  assert.equal((await search('when are the workshops'))[0], 'F009');
+});
+
 test('internal entries are for coaches only', async () => {
   for (const query of ['what retention discount can a coach offer', 'what is the escalation SLA']) {
     assert.deepEqual(await search(query, 'teen', 'ST004'), []);

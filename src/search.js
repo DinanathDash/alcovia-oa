@@ -34,6 +34,13 @@ const NEVER_MATCH = ['next'];
 // A FAQ about changing a mentor does not answer a question about changing a coach.
 const PEOPLE = ['mentor', 'coach'];
 
+// These words are all over the FAQs. On their own they name a topic, not a
+// question: "when is my session" and "how much is the programme" must not be
+// answered with whatever happens to mention it. "What is the programme?" is the
+// one plain question they can still ask.
+const GENERIC = ['session', 'mentor', 'coach', 'programme'];
+const DEFINITION = /^\s*what(\s+is|'s)\s+(an?|the)(\s+(mentor|coach|session|programme|program))+[\s?.]*$/i;
+
 // Crude suffix stripping (plural, then -ing/-ed, then a final e). It only needs
 // to treat queries and FAQs the same way.
 const stem = (word) => (word.length > 3
@@ -55,6 +62,8 @@ export function searchFaqs(faqs, query) {
   const without = (set) => new Set([...set].filter((term) => !unmatched.includes(term)));
   const docs = faqs.map((faq) => ({ faq, question: without(terms(faq.question)), answer: without(terms(faq.answer)) }));
   const asked = [...terms(query)];
+  const generic = GENERIC.map(stem);
+  if (asked.every((term) => generic.includes(term)) && !DEFINITION.test(query)) return [];
   const people = PEOPLE.map(stem);
   const wrongPerson = (question) => people.some((person) => question.has(person)
     && !asked.includes(person) && people.some((other) => asked.includes(other)));
