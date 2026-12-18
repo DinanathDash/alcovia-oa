@@ -9,10 +9,21 @@ export function createState(logPath) {
 
   function load() {
     data = loadData();
-    actions = existsSync(logPath)
-      ? readFileSync(logPath, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
-      : [];
-    actions.forEach((entry) => apply(data, entry));
+    actions = [];
+    const text = existsSync(logPath) ? readFileSync(logPath, 'utf8') : '';
+    text.split('\n').forEach((line, index) => {
+      if (!line.trim()) return;
+      // One damaged line must not stop the service, or /reset could never run.
+      try {
+        const entry = JSON.parse(line);
+        apply(data, entry);
+        actions.push(entry);
+      } catch {
+        console.warn(`Skipped unreadable line ${index + 1} of ${logPath}`);
+      }
+    });
+    // Without this the next entry would be glued onto a half-written line.
+    if (text && !text.endsWith('\n')) appendFileSync(logPath, '\n');
   }
 
   load();

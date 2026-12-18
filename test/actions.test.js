@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { appendFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import { samples, startService } from './helpers.js';
 
@@ -106,6 +107,23 @@ test('a restart keeps changes; reset undoes them', async () => {
   restarted.stop();
   await service.reset();
   assert.equal(await startOf('ST014', 'C02', 'S005'), '2026-12-29T16:30:00+05:30');
+});
+
+test('a damaged log does not stop the service or lose later changes', async () => {
+  await move('parent', 'P014', 'S005', '2026-12-28T17:30:00+05:30');
+  appendFileSync(service.logPath, 'null\n{"action":"reschedule_session","session_id":"S999"}\n{"action":"resch');
+
+  const second = await startService(service.logPath);
+  await second.call('teen', 'ST001', 'reschedule_session', { session_id: 'S001', new_datetime: '2026-12-23T10:00:00+05:30' });
+  second.stop();
+  const third = await startService(service.logPath);
+  const startIn = async (role, id, student_id, session_id) => {
+    const { data } = await third.call(role, id, 'list_sessions', { student_id });
+    return data.sessions.find((s) => s.session_id === session_id).start;
+  };
+  assert.equal(await startIn('parent', 'P014', 'ST014', 'S005'), '2026-12-28T17:30:00+05:30');
+  assert.equal(await startIn('teen', 'ST001', 'ST001', 'S001'), '2026-12-23T10:00:00+05:30');
+  third.stop();
 });
 
 // --- escalate and feedback ---
