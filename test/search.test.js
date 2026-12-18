@@ -58,6 +58,15 @@ test('a generic word alone is not enough to answer with', async () => {
   assert.equal((await search('when are the workshops'))[0], 'F009');
 });
 
+test('words about time do not hide the answer', async () => {
+  for (const query of ['what time are workshops', 'workshop timings', 'when is the next workshop']) {
+    assert.equal((await search(query))[0], 'F009', query);
+  }
+  for (const query of ['what time is my session', 'when is my next session']) {
+    assert.deepEqual(await search(query), [], query);
+  }
+});
+
 test('internal entries are for coaches only', async () => {
   for (const query of ['what retention discount can a coach offer', 'what is the escalation SLA']) {
     assert.deepEqual(await search(query, 'teen', 'ST004'), []);

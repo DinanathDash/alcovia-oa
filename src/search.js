@@ -11,7 +11,7 @@ const STOPWORDS = new Set((
   'a an the is are was be am do does did can could will would should may i me my we our us you your they their '
   + 'he she him her his it its this that these those there to of for in on at by with from about and or if so as '
   + 'how what when where who whom which why many much often get gets got have has had need want know tell please '
-  + 'happen happens any some not no one s t back over during see kid child children son daughter'
+  + 'happen happens any some not no one s t back over during see kid child children son daughter time timing timings next'
 ).split(' '));
 
 // Different words parents and teens use for the words the FAQs use.
@@ -24,12 +24,8 @@ const SYNONYMS = {
   college: 'university', holiday: 'break', vacation: 'break', freeze: 'pause',
   install: 'download', reach: 'contact', message: 'contact',
   skip: 'miss', class: 'session', instalment: 'payment', installment: 'payment',
-  timing: 'hours', time: 'hours', exams: 'exam',
+  exams: 'exam',
 };
-
-// Words that a FAQ can use in passing but that, in a question, ask about the
-// caller's own schedule ("when is my next session?"). They never count as a match.
-const NEVER_MATCH = ['next'];
 
 // A FAQ about changing a mentor does not answer a question about changing a coach.
 const PEOPLE = ['mentor', 'coach'];
@@ -58,9 +54,7 @@ function terms(text) {
 }
 
 export function searchFaqs(faqs, query) {
-  const unmatched = NEVER_MATCH.map(stem);
-  const without = (set) => new Set([...set].filter((term) => !unmatched.includes(term)));
-  const docs = faqs.map((faq) => ({ faq, question: without(terms(faq.question)), answer: without(terms(faq.answer)) }));
+  const docs = faqs.map((faq) => ({ faq, question: terms(faq.question), answer: terms(faq.answer) }));
   const asked = [...terms(query)];
   const generic = GENERIC.map(stem);
   if (asked.every((term) => generic.includes(term)) && !DEFINITION.test(query)) return [];
