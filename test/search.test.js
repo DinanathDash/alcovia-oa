@@ -20,6 +20,7 @@ test('questions worded differently from the FAQ still find it', async () => {
   const expected = {
     'can I get my money back': 'F018',
     'how do I move a session': 'F017',
+    'can I change my session time': 'F017',
     'is there a discount for my brother': 'F015',
     'can we pause during exams': 'F011',
     'are there classes over the winter holidays': 'F016',

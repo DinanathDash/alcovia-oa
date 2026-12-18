@@ -45,8 +45,11 @@ const stem = (word) => (word.length > 3
 
 const synonyms = new Map(Object.entries(SYNONYMS).map(([from, to]) => [stem(from), stem(to)]));
 
+// "Change my session time" means reschedule. "Change" alone usually does not.
+const CHANGE_TIME = /\bchange (the |my |our )?(session|class) (time|timing|date)\b/g;
+
 function terms(text) {
-  const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const words = text.toLowerCase().replace(CHANGE_TIME, 'reschedule session').match(/[a-z0-9]+/g) ?? [];
   return new Set(words
     .filter((word) => !STOPWORDS.has(word))
     .map(stem)
