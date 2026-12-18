@@ -1,24 +1,27 @@
 // The HTTP layer. Every tool call goes through callTool, in this order:
 // who is asking -> are the arguments valid -> run (which checks access).
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { identify } from './access.js';
-import { loadData } from './data.js';
 import { invalid, notFound, ToolError } from './errors.js';
+import { createState } from './state.js';
 import { tools } from './tools/index.js';
 import { validate } from './validate.js';
 
 const MAX_BODY_BYTES = 100_000;
+const DEFAULT_LOG = fileURLToPath(new URL('../actions_log.jsonl', import.meta.url));
 
-export function createApp() {
-  let data = loadData();
+export function createApp({ logPath = DEFAULT_LOG } = {}) {
+  const state = createState(logPath);
 
   function callTool(name, body) {
     const tool = tools.find((t) => t.name === name);
     if (!tool) throw notFound(`There is no tool called "${name}".`);
     const { caller_id, role, args = {} } = body;
-    const caller = identify(data, caller_id, role);
+    const caller = identify(state.data, caller_id, role);
     if (!isObject(args)) throw invalid('"args" must be an object.');
-    return tool.run(validate(tool.input_schema, args, caller), { data, caller });
+    const { data, actions, record } = state;
+    return tool.run(validate(tool.input_schema, args, caller), { data, caller, actions, record });
   }
 
   async function route(req) {
@@ -27,7 +30,7 @@ export function createApp() {
       return [200, tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }))];
     }
     if (req.method === 'POST' && pathname === '/reset') {
-      data = loadData();
+      state.reset();
       return [200, { ok: true, data: {} }];
     }
     if (req.method === 'POST' && pathname.startsWith('/tools/')) {
