@@ -25,7 +25,8 @@ export function createApp({ logPath = DEFAULT_LOG } = {}) {
   }
 
   async function route(req) {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    // Not new URL(): it throws on a path such as "//".
+    const [pathname] = req.url.split('?');
     if (req.method === 'GET' && pathname === '/tools') {
       return [200, tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }))];
     }

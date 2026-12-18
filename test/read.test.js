@@ -129,6 +129,13 @@ test('a progress range includes both end dates and re-formatted rows', async () 
 
 // --- bad input ---
 
+test('a malformed path is a 404, not a crash', async () => {
+  for (const path of ['//', '//tools', '/nothing']) {
+    const response = await fetch(service.base + path, { method: 'POST' });
+    assert.equal(response.status, 404, path);
+  }
+});
+
 test('an oversized body gets a refusal, not a dropped connection', async () => {
   for (const size of [150_000, 5_000_000]) {
     const response = await service.post('/tools/list_students', 'x'.repeat(size));
