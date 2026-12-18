@@ -53,10 +53,11 @@ test('a question with no answer gets nothing, not the closest entry', async () =
 });
 
 test('a generic word alone is not enough to answer with', async () => {
-  const queries = ['when is my session', 'who is my mentor', 'how much is the programme', 'my coach', 'session'];
+  const queries = ['when is my session', 'who is my mentor', 'how much is the programme', 'my coach', 'session', 'what is my progress'];
   for (const query of queries) assert.deepEqual(await search(query), [], query);
   assert.equal((await search('what is the programme?'))[0], 'F001');
   assert.equal((await search('when are the workshops'))[0], 'F009');
+  assert.equal((await search('how is progress tracked'))[0], 'F013');
 });
 
 test('words about time do not hide the answer', async () => {

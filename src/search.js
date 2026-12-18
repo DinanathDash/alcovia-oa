@@ -30,11 +30,11 @@ const SYNONYMS = {
 // A FAQ about changing a mentor does not answer a question about changing a coach.
 const PEOPLE = ['mentor', 'coach'];
 
-// These words are all over the FAQs. On their own they name a topic, not a
+// These words are too broad to search on. On their own they name a topic, not a
 // question: "when is my session" and "how much is the programme" must not be
 // answered with whatever happens to mention it. "What is the programme?" is the
 // one plain question they can still ask.
-const GENERIC = ['session', 'mentor', 'coach', 'programme'];
+const GENERIC = ['session', 'mentor', 'coach', 'programme', 'progress'];
 const DEFINITION = /^\s*what(\s+is|'s)\s+(an?|the)(\s+(mentor|coach|session|programme|program))+[\s?.]*$/i;
 
 // Crude suffix stripping (plural, then -ing/-ed, then a final e). It only needs
