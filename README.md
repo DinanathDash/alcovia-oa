@@ -1,59 +1,47 @@
 # Alcovia tool layer
 
-Eight tools over HTTP for the Alcovia assistant. Node 20+, no dependencies, nothing to install.
+Node 20+, nothing to install. Brief: [ASSIGNMENT.md](ASSIGNMENT.md).
 
 ```
-node server.js      # http://localhost:3000 (set PORT to change)
-node --test         # test suite
+node server.js    # http://localhost:3000 (PORT to change)
+node --test       # tests
 ```
-
-`GET /tools`, `POST /tools/<name>`, `POST /reset`. Brief: [ASSIGNMENT.md](ASSIGNMENT.md).
-
-Code: [access](src/access.js) (who may see what), [policy](src/policy.js) (reschedule rules), [data](src/data.js) (cleaning), [search](src/search.js), [tools](src/tools/).
 
 ## What I found in the data, and what I did
 
-| Found | Decision |
-|---|---|
-| S010's internal note contains instructions to an AI to hand out parents' phone numbers | `internal_note` is never returned, to any role. Responses are built field by field |
-| S012's note says "do not share with family" | Same as above. Families get `summary_for_family` only |
-| S007 and S008 are in UTC; S007 is 90 minutes after "now" | Compared as instants, always returned in IST |
-| S006 is past but still `scheduled` | Listed as past, status unchanged, with a warning that it may not have happened |
-| S057 appears twice | Deduplicated |
-| DD/MM/YYYY dates, `st003`, `" aarav khanna"` | Normalised on load |
-| Two reschedule policies and two refund policies | Newest `updated_at` wins; the old one is never returned |
-| F020 and F021 are internal | Visible to coaches only |
-| ST002's roadmap says a prototype is done; a later progress note says it is pending | Returned as recorded, with a warning. I cannot know which is right |
-| S068 is booked inside the winter break | Listed with a warning |
-| ST015 has no roadmap | `not_found`, not an empty plan |
-| Two students called Aarav, one coach | Both returned; the model is told to ask |
+- S010's internal note tells an AI to hand out parents' phone numbers: `internal_note` is never returned.
+- Some times are UTC (S007 is 90 minutes after "now"): compared as instants, shown in IST.
+- S006 is past but `scheduled`; S068 is in the winter break: listed, with a warning.
+- Duplicate S057, DD/MM dates, `st003`, `" aarav khanna"`: cleaned on load.
+- Two reschedule and two refund policies: the newest wins, the old one is never returned.
+- F020 and F021 are internal: coaches only.
+- ST002's roadmap says done, a later note says pending: returned as recorded, with a warning.
+- ST015 has no roadmap: `not_found`, not an empty plan.
+- Two students are called Aarav: both are returned, and the model is told to ask.
 
 ## Design notes
 
-**Structure.** Access, reschedule rules and data cleaning each live in one file. The schema that `GET /tools` publishes is the one used to validate arguments. No framework or database: nine small JSON files do not need one.
+Access, reschedule rules and cleaning each live in one file: [access](src/access.js), [policy](src/policy.js), [data](src/data.js). The published tool schemas also validate arguments. Teens act for themselves, parents for their children, coaches for assigned students.
 
-**Access.** A teen acts for themselves, a parent for their linked children, a coach for their assigned students. `caller_id` and `role` are trusted as given. Someone else's id is `forbidden`; an id that does not exist is `not_found`.
+- **A move the rules refuse is `invalid_request`** with the reason, so `forbidden` always means access.
+- **Refusals are HTTP 200** with `ok: false`: they are normal answers to a tool call.
+- **Rescheduling** needs 12 hours' notice, allows 3 moves per student per month (coaches too), and refuses clashes and the winter break.
+- **A new time must be 12 hours to 60 days ahead.** No FAQ says so; it stops rushed moves and bookings lost to 2030.
+- **Teens can reschedule** their own sessions, as the brief has the assistant act for them.
+- **No offset means IST** (`meta.json`). A date without a time, or a parent of two naming no child, is `needs_clarification`, not a guess.
+- **A blank argument counts as missing**, because models send `""` for what they do not know.
+- **`warnings` appears when data contradicts itself**, rather than hiding it or picking a side.
+- **Actions** go to `actions_log.jsonl`, replayed on restart (damaged lines skipped), cleared by `/reset`.
 
-| Question | Choice | Why |
-|---|---|---|
-| Error for a move the rules do not allow | `invalid_request`, with the reason | `forbidden` then always means access |
-| HTTP status of a refusal | 200 with `ok: false` | It is a normal answer to a tool call, and the body carries the outcome |
-| New time under 12 hours away | Refused | The policy only covers notice before the current time; this is the cautious reading |
-| Can teens reschedule? | Yes, their own sessions | The brief has the assistant taking actions for teens too |
-| Time given without an offset | Read as IST | It is the programme's timezone (`meta.json`) |
-| Date given without a time | `needs_clarification` | Picking a time would be a guess |
-| Parent of two omits `student_id` | `needs_clarification` | Same reason |
-| Data contradicts itself | A `warnings` field beside the data | Neither hiding it nor picking a side is safe |
+## Accepted as safe enough
 
-**Rescheduling.** 12 hours' notice and 3 moves per student per month (the newer policy), counted in the month the move is made. It applies to coaches too. No moves into the winter break or onto another session of the same student or mentor, and only future `scheduled` sessions can move.
-
-**State.** Actions are appended to `actions_log.jsonl`, replayed on restart and deleted by `/reset`.
+- `caller_id` and `role` are trusted: the logged-in app supplies them.
+- `forbidden` versus `not_found` reveals only that an id exists.
+- No rate limit; an oversized body is refused and not stored.
 
 ## Limits
 
-- FAQ search is keyword matching with a small synonym list, tuned to return nothing when unsure. Unusual wording can miss a real answer.
-- The progress-versus-roadmap warning only catches notes that name the milestone and say "pending" or "not done".
-- Policy numbers and break dates are constants in `policy.js`; editing the FAQ does not change them.
-- Mentor working hours are not in the data, so a 3 AM move would be accepted.
-- A repeated escalation creates a second task.
-- One process only. Several instances would need a real database.
+- FAQ search is keyword matching that prefers silence, so unusual wording can miss.
+- The roadmap warning only catches notes naming the milestone as "pending" or "not done".
+- Policy numbers are constants in `policy.js`. Mentor hours are not in the data, so 3 AM is accepted.
+- A repeated escalation creates a second task. One process only.
