@@ -11,13 +11,13 @@ export function validate(schema, args, caller) {
   const clean = {};
   for (const [key, rule] of Object.entries(schema.properties)) {
     const value = args[key];
-    if (value === undefined || value === null) {
+    // Models often send "" for an argument they do not have, so blank = missing.
+    if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) {
       if (schema.required.includes(key)) throw missing(key, caller);
       continue;
     }
     if (typeof value !== 'string') throw invalid(`"${key}" must be a string.`);
     const text = value.trim();
-    if (rule.minLength && text.length < rule.minLength) throw invalid(`"${key}" must not be empty.`);
     if (rule.maxLength && text.length > rule.maxLength) {
       throw invalid(`"${key}" must be at most ${rule.maxLength} characters.`);
     }

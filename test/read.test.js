@@ -69,6 +69,13 @@ test('a parent of two who names no child is asked which one', async () => {
   assert.equal(code(await call('parent', 'P001', 'list_sessions')), 'invalid_request');
 });
 
+test('a blank argument is treated as missing', async () => {
+  assert.equal(code(await call('parent', 'P004', 'list_sessions', { student_id: '' })), 'needs_clarification');
+  assert.ok((await call('teen', 'ST001', 'get_progress', { student_id: 'ST001', from: '', to: ' ' })).ok);
+  assert.ok((await call('teen', 'ST001', 'list_sessions', { student_id: 'ST001', status: '' })).ok);
+  assert.ok((await call('teen', 'ST001', 'list_students', { name: '' })).ok);
+});
+
 // --- messy data ---
 
 const sessionIds = async (studentId, coachId, status) => {
