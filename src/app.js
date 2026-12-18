@@ -66,11 +66,13 @@ const isObject = (value) => typeof value === 'object' && value !== null && !Arra
 async function readJson(req) {
   const chunks = [];
   let size = 0;
+  // An oversized body is still read to the end, but not kept. Stopping early
+  // would close the connection before the client could read the refusal.
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw invalid('Request body is too large.');
-    chunks.push(chunk);
+    if (size <= MAX_BODY_BYTES) chunks.push(chunk);
   }
+  if (size > MAX_BODY_BYTES) throw invalid('Request body is too large.');
   let body;
   try {
     body = JSON.parse(Buffer.concat(chunks).toString('utf8'));

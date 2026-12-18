@@ -122,6 +122,13 @@ test('a progress range includes both end dates and re-formatted rows', async () 
 
 // --- bad input ---
 
+test('an oversized body gets a refusal, not a dropped connection', async () => {
+  for (const size of [150_000, 5_000_000]) {
+    const response = await service.post('/tools/list_students', 'x'.repeat(size));
+    assert.equal(response.error.message, 'Request body is too large.', `${size} bytes`);
+  }
+});
+
 test('bad arguments are refused rather than ignored', async () => {
   const bad = [
     ['list_sessions', { student_id: 'ST001', status: 'soon' }],
