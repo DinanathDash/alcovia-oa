@@ -1,0 +1,79 @@
+// The HTTP layer. Every tool call goes through callTool, in this order:
+// who is asking -> are the arguments valid -> run (which checks access).
+import { createServer } from 'node:http';
+import { identify } from './access.js';
+import { loadData } from './data.js';
+import { invalid, notFound, ToolError } from './errors.js';
+import { tools } from './tools/index.js';
+import { validate } from './validate.js';
+
+const MAX_BODY_BYTES = 100_000;
+
+export function createApp() {
+  let data = loadData();
+
+  function callTool(name, body) {
+    const tool = tools.find((t) => t.name === name);
+    if (!tool) throw notFound(`There is no tool called "${name}".`);
+    const { caller_id, role, args = {} } = body;
+    const caller = identify(data, caller_id, role);
+    if (!isObject(args)) throw invalid('"args" must be an object.');
+    return tool.run(validate(tool.input_schema, args, caller), { data, caller });
+  }
+
+  async function route(req) {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    if (req.method === 'GET' && pathname === '/tools') {
+      return [200, tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }))];
+    }
+    if (req.method === 'POST' && pathname === '/reset') {
+      data = loadData();
+      return [200, { ok: true, data: {} }];
+    }
+    if (req.method === 'POST' && pathname.startsWith('/tools/')) {
+      const body = await readJson(req);
+      return [200, { ok: true, data: callTool(pathname.slice('/tools/'.length), body) }];
+    }
+    return [404, failure('not_found', 'No such endpoint.')];
+  }
+
+  return createServer(async (req, res) => {
+    let status;
+    let payload;
+    try {
+      [status, payload] = await route(req);
+    } catch (error) {
+      // A refusal is a normal answer to a tool call, so it is sent with 200.
+      if (error instanceof ToolError) {
+        [status, payload] = [200, failure(error.code, error.message)];
+      } else {
+        console.error(error);
+        [status, payload] = [500, failure('invalid_request', 'Internal error. Nothing was done.')];
+      }
+    }
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(payload));
+  });
+}
+
+const failure = (code, message) => ({ ok: false, error: { code, message } });
+
+const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw invalid('Request body is too large.');
+    chunks.push(chunk);
+  }
+  let body;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw invalid('Request body must be valid JSON.');
+  }
+  if (!isObject(body)) throw invalid('Request body must be a JSON object.');
+  return body;
+}
